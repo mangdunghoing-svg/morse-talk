@@ -1,9 +1,12 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
-import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithCredential,onAuthStateChanged,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,query,where,orderBy,limit,onSnapshot,getDoc,getDocs,setDoc,updateDoc,deleteDoc,addDoc,writeBatch,serverTimestamp,increment,arrayUnion,arrayRemove,deleteField,getCountFromServer} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 import {enc,dec,isM,norm,lang,N,LV,tier,reply,lvUp,EN,KO} from './morse.js';
 
-const fb=initializeApp({apiKey:'AIzaSyDkVwFLo5yiPvbtToEFGErRRLI1cxdG17Y',authDomain:'morse-talk-68e78.firebaseapp.com',projectId:'morse-talk-68e78',storageBucket:'morse-talk-68e78.firebasestorage.app',messagingSenderId:'420842936326',appId:'1:420842936326:web:1e3af3b11b21b608324b87'});
+const CFG={apiKey:'AIzaSyDkVwFLo5yiPvbtToEFGErRRLI1cxdG17Y',authDomain:'morse-talk-68e78.firebaseapp.com',projectId:'morse-talk-68e78',storageBucket:'morse-talk-68e78.firebasestorage.app',messagingSenderId:'420842936326',appId:'1:420842936326:web:1e3af3b11b21b608324b87'},fb=initializeApp(CFG);
+/* 안드로이드 앱(APK)에서 열렸을 때만 있는 연결 통로 */
+const APP=window.MorseApp||null,HAND=new URLSearchParams(location.search).get('app');
+if(APP){Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>APP.copy(t)}});Object.defineProperty(navigator,'share',{value:async o=>APP.share((o.text||'')+' '+(o.url||''))})}
 const auth=getAuth(fb),db=initializeFirestore(fb,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 const D=(...p)=>doc(db,...p),C=(...p)=>collection(db,...p),now=serverTimestamp;
 
@@ -24,7 +27,7 @@ const inp=(title,o={})=>new Promise(r=>{let v=null;const e=md(`<h3>${esc(title)}
 const NICK=/^[가-힣A-Za-z0-9_]{2,12}$/,EMO=['😎','🦊','🐼','🚀','👾','🌟','🎧','🐙','🦆','🐟','🐱','🐶','🐰','🐸','🦉','🌙'];
 
 /* ───── 이 기기 설정 ───── */
-const S={dark:1,nt:1,fx:1,snd:1,flash:0,vib:0,autoMe:1,autoRx:1,vol:.6,wpm:15,hz:650,lg:'ko',mute:{},pin:{},seen:{},hideN:''};
+const S={dark:1,nt:1,fx:1,snd:1,flash:0,vib:0,autoMe:1,autoRx:1,bg:1,vol:.6,wpm:15,hz:650,lg:'ko',mute:{},pin:{},seen:{},hideN:''};
 try{Object.assign(S,JSON.parse(localStorage.mt2||'{}'))}catch{}
 const sv=()=>{try{localStorage.mt2=JSON.stringify(S)}catch{}};
 const theme=()=>{document.documentElement.dataset.theme=S.dark?'dark':'light';$('meta[name=theme-color]').content=S.dark?'#050b1a':'#eef4ff'};theme();
@@ -39,14 +42,21 @@ const unsub=()=>{subs.forEach(f=>f());subs=[]};
 
 /* ───── 시작 화면: 구글 로그인 ───── */
 $('#tape').innerHTML=(h=>h+h)([...enc('MORSE TALK').replace(/ \/ /g,'  ')].map(c=>`<i class="${c==='-'?'d':c===' '?'s':''}"></i>`).join('')+'<i class="s"></i><i class="s"></i>');
-const UA=navigator.userAgent,inApp=/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|; wv\)/i.test(UA);
+const UA=navigator.userAgent,inApp=!APP&&/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|; wv\)/i.test(UA);
 if(inApp)$('#lgmsg').innerHTML='지금은 앱 안의 브라우저라서 구글 로그인이 막힙니다.<br><button class="lnk" data-a="ext">크롬으로 열기</button>';
+/* 앱 안에서는 구글이 로그인을 막으므로 크롬에서 로그인하고 결과를 앱으로 돌려줍니다 */
+let NON='';window.__login=async(n,t)=>{if(!NON||n!==NON)return;NON='';$('#lgmsg').textContent='로그인하는 중입니다';try{await signInWithCredential(auth,GoogleAuthProvider.credential(t))}catch(e){console.error(e);$('#lgmsg').textContent='로그인하지 못했습니다. 다시 눌러 주세요'}};
+async function hand(){const m=$('#lgmsg');try{const a=getAuth(initializeApp(CFG,'hand')),p=new GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});const r=await signInWithPopup(a,p),t=GoogleAuthProvider.credentialFromResult(r).idToken;await signOut(a);const u='intent://login/'+encodeURIComponent(HAND)+'/'+t+'#Intent;scheme=morsetalk;package=com.jangyaz.morsetalk;end';$('#lgin').innerHTML='<p class="lead">로그인되었습니다</p><a class="gbtn" style="text-decoration:none">MORSE TALK 앱으로 돌아가기</a>';$('#lgin a').href=u;location.href=u}catch(e){console.error(e);m.textContent='로그인하지 못했습니다. 다시 눌러 주세요 ('+(e.code||'')+')'}}
 async function login(){
+  if(HAND)return hand();
+  if(APP){NON=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');$('#lgmsg').textContent='크롬에서 로그인한 뒤 앱으로 돌아와 주세요';return APP.login(NON)}
   const m=$('#lgmsg');m.textContent='로그인 창을 여는 중입니다';
   try{const p=new GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,p)}
   catch(e){console.error(e);const c=e.code||'';m.textContent=/popup-closed|cancelled/.test(c)?'로그인 창이 닫혔습니다. 다시 눌러 주세요':/popup-blocked/.test(c)?'팝업이 차단되었습니다. 주소창에서 팝업을 허용해 주세요':/unauthorized-domain/.test(c)?'이 주소는 아직 로그인이 허용되지 않았습니다':/network/.test(c)?'인터넷 연결을 확인해 주세요':'로그인하지 못했습니다 ('+c+')'}
 }
 onAuthStateChanged(auth,async u=>{
+  if(HAND){show('login');$('#lgmsg').textContent='앱에서 쓸 구글 계정으로 로그인해 주세요';return}
+  if(!u)APP?.bg(false);
   unsub();closeRoom();U=u;ME=null;AI=null;role='';RI={};NS={af:{},mem:{},ev:{},nm:'',ch:{},un:{}};[P,R,F,BL].forEach(x=>x.clear());$$('.md').forEach(e=>e.remove());$('#admin').hidden=true;
   if(!u){show('login');if(!inApp)$('#lgmsg').textContent='로그인해야 이용할 수 있습니다';return}
   show('load');uid=u.uid;email=(u.email||'').toLowerCase();
@@ -74,7 +84,7 @@ function start(){
   let ai0;sub(D('aiReq',uid),s=>{AI=s.exists()?s.data():null;const st=AI?.status;if(ai0==='pending'&&st==='approved')note('AI 이미지 권한','승인되었습니다. 프로필에서 만들어 보세요',()=>editProfile());if(ai0==='pending'&&st==='denied')note('AI 이미지 권한','요청이 거절되었습니다');ai0=st;AIUP?.()});
   sub(D('config','app'),s=>{CF=s.data()||{};const n=CF.notice&&CF.notice!==S.hideN;$('#notice').hidden=!n;$('#notice').innerHTML=n?`<span>📢 ${esc(CF.notice)}</span><button data-a="hideN" aria-label="공지 닫기">✕</button>`:'';AIUP?.();draw()});
   getDoc(D('npc',uid)).then(s=>{if(s.exists())try{Object.assign(NS,JSON.parse(s.data().j))}catch{}draw()}).catch(()=>{});
-  if(role)adminSubs();beat(1,1);draw(1);route();
+  APP?.bg(!!S.bg);if(role)adminSubs();beat(1,1);draw(1);route();
   const h=new URLSearchParams(location.search).get('add');if(h){history.replaceState(null,'',location.pathname);addFriend(h).catch(fail)}
 }
 let hb=0;function beat(o,force){if(!ME||!auth.currentUser)return;if(!force&&o&&Date.now()-hb<2e5)return;hb=o?Date.now():0;updateDoc(D('users',uid),{on:!!o,seen:now()}).catch(()=>{})}
@@ -238,8 +248,11 @@ function keyer(b){
 }
 async function note(title,body,go,rid){
   if(!S.nt)return;if(!document.hidden){ding();return tt((title||'')+': '+body,go)}
+  if(APP)return APP.notify(String(title||'MORSE TALK'),String(body),rid||'');
   if(window.Notification?.permission==='granted')try{const g=await navigator.serviceWorker?.getRegistration();g?await g.showNotification(title,{body,icon:'icon-192.png',tag:rid||title,data:rid||''}):new Notification(title,{body})}catch{}
 }
+window.__open=r=>{if(R.has(r))openRoom(r);else location.hash='r='+r};
+window.__back=()=>{const m=$$('.md').at(-1);if(m){if(m.dataset.lock)return 0;m.close();return 1}if(!$('#admin').hidden){closeAdmin();return 1}if(cur||npc||page){A.back();return 1}return 0};
 navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.open&&R.has(e.data.open))openRoom(e.data.open)});
 
 /* ───── 왼쪽 목록 ───── */
@@ -263,10 +276,10 @@ const VW={
   npc:()=>N.map(n=>{const a=NS.af[n.id]||0;return`<div class="it ${npc===n.id?'on':''}" data-a="npc" data-v="${n.id}" role="button" tabindex="0">${av('e:'+n.av)}<div class="g"><b>${n.nm}</b><div class="mu">${n.bio}</div><div class="bar"><i style="width:${a}%"></i></div><div class="mu">${LV[tier(a)]} · ${a}/100</div></div>${NS.un[n.id]?`<i class="bdg">${NS.un[n.id]}</i>`:''}</div>`}).join(''),
   learn:()=>[['tko','🇰🇷','한글 모스부호표','누르면 소리가 나옵니다'],['ten','🔤','영문·숫자 모스부호표','A부터 Z, 숫자와 문장부호'],['qzl','👂','듣기 퀴즈','소리를 듣고 글자 맞히기'],['qzr','👀','보기 퀴즈','부호를 보고 글자 맞히기'],['tr','🔁','번역기','글자와 모스부호를 서로 바꾸기'],['rank','🏆','퀴즈 랭킹','모두의 최고 점수']].map(([k,i,n,s])=>li('page',k,'e:'+i,n,s,'',0,page===k)).join(''),
   set(){const g=(k,l)=>`<label class="row"><span>${l}</span><input type="checkbox" class="sw" data-s="${k}" ${S[k]?'checked':''}></label>`,r=(k,l,a,b,c)=>`<label class="row"><span>${l} <span class="mu" id="v_${k}">${VU[k]()}</span></span><input type="range" min="${a}" max="${b}" step="${c}" value="${S[k]}" data-s="${k}"></label>`;
-    return li('edit','',ME.photo,esc(ME.nick),esc(ME.st||'상태 메시지 없음'),'<button data-a="edit">수정</button>')+(role?li('admin','','e:🛠️','개발자 모드',role==='main'?'기본 관리자':'부관리자'):'')+'<div class="sec">화면과 알림</div>'+g('dark','다크 모드')+g('nt','새 메시지 알림')+g('fx','알림 효과음')+(window.Notification&&Notification.permission==='default'?'<div class="row"><span>다른 화면을 볼 때도 알림</span><button data-a="perm">허용하기</button></div>':'')+'<div class="sec">모스부호 재생</div>'+g('snd','소리')+g('flash','화면 깜빡임 <span class="mu">(빛에 민감하면 끄세요)</span>')+(navigator.vibrate?g('vib','진동'):'')+g('autoMe','보낸 메시지 자동 재생')+g('autoRx','받은 메시지 자동 재생')+r('vol','소리 크기',0,1,.05)+r('wpm','속도',5,30,1)+r('hz','음 높이',400,1000,10)+'<div class="row"><span>지금 설정으로 듣기</span><button data-a="test">SOS 재생</button></div>'+(IP?'<div class="sec">앱</div><div class="row"><span>홈 화면에 앱으로 설치</span><button data-a="inst">설치</button></div>':'')+`<div class="sec">계정</div><div class="row"><span>구글 계정</span><span class="mu e">${esc(email)}</span></div><div class="bt" style="padding:8px 10px"><button data-a="out">로그아웃</button><button class="dan" data-a="bye">회원 탈퇴</button></div>`}
+    return li('edit','',ME.photo,esc(ME.nick),esc(ME.st||'상태 메시지 없음'),'<button data-a="edit">수정</button>')+(role?li('admin','','e:🛠️','개발자 모드',role==='main'?'기본 관리자':'부관리자'):'')+'<div class="sec">화면과 알림</div>'+g('dark','다크 모드')+g('nt','새 메시지 알림')+g('fx','알림 효과음')+(window.Notification&&Notification.permission==='default'?'<div class="row"><span>다른 화면을 볼 때도 알림</span><button data-a="perm">허용하기</button></div>':'')+(APP?g('bg','앱을 닫아도 알림 받기')+'<div class="row"><span>알림이 늦거나 안 올 때</span><button data-a="batt">배터리 제한 풀기</button></div>':'')+'<div class="sec">모스부호 재생</div>'+g('snd','소리')+g('flash','화면 깜빡임 <span class="mu">(빛에 민감하면 끄세요)</span>')+(navigator.vibrate?g('vib','진동'):'')+g('autoMe','보낸 메시지 자동 재생')+g('autoRx','받은 메시지 자동 재생')+r('vol','소리 크기',0,1,.05)+r('wpm','속도',5,30,1)+r('hz','음 높이',400,1000,10)+'<div class="row"><span>지금 설정으로 듣기</span><button data-a="test">SOS 재생</button></div>'+(IP?'<div class="sec">앱</div><div class="row"><span>홈 화면에 앱으로 설치</span><button data-a="inst">설치</button></div>':'')+`<div class="sec">계정</div><div class="row"><span>구글 계정</span><span class="mu e">${esc(email)}</span></div><div class="bt" style="padding:8px 10px"><button data-a="out">로그아웃</button><button class="dan" data-a="bye">회원 탈퇴</button></div>`}
 };
 const VU={vol:()=>Math.round(S.vol*100)+'%',wpm:()=>S.wpm+' WPM',hz:()=>S.hz+' Hz'};
-$('#ls').addEventListener('input',e=>{const k=e.target.dataset.s;if(!k)return;S[k]=e.target.type==='checkbox'?+e.target.checked:+e.target.value;sv();theme();if(VU[k])$('#v_'+k).textContent=VU[k]()});
+$('#ls').addEventListener('input',e=>{const k=e.target.dataset.s;if(!k)return;S[k]=e.target.type==='checkbox'?+e.target.checked:+e.target.value;sv();theme();if(k==='bg')APP?.bg(!!S.bg);if(VU[k])$('#v_'+k).textContent=VU[k]()});
 $('#ls').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.it')){e.preventDefault();e.target.click()}});
 let IP=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();IP=e;draw()});
 
@@ -389,7 +402,7 @@ const A={
   async leave(){const id=cur,r=R.get(id);if(!await ask('채팅방에서 나갈까요?','나가기',1))return;await post({k:'sys',t:'나갔습니다'});await updateDoc(D('rooms',id),{members:arrayRemove(uid),...(r.owner===uid?{owner:r.members.find(x=>x!==uid)||uid}:{})})},
   npcc(v){const n=N.find(x=>x.id===v),a=NS.af[v]||0;md(`<div class="c">${av('e:'+n.av,'l')}</div><div class="c"><h3>${n.nm}</h3><p>${n.bio}</p></div><div class="bar"><i style="width:${a}%"></i></div><p class="mu c">호감도 ${a}/100 · ${LV[tier(a)]}</p><div class="bt"><button class="dan" data-x data-a="nrs" data-v="${v}">대화 초기화</button><button data-x>닫기</button></div>`)},
   async nrs(v){if(!await ask('대화 내용과 호감도를 모두 지울까요?','지우기',1))return;NS.ch[v]=[];NS.af[v]=0;NS.mem[v]={};for(let i=1;i<5;i++)delete NS.ev[v+i];saveN();paint();hd();draw()},
-  test:()=>play('t','... --- ...'),async perm(){const p=await Notification.requestPermission();tt(p==='granted'?'알림을 켰습니다':'브라우저 설정에서 알림을 허용해 주세요');draw()},async inst(){await IP.prompt();IP=null;draw()},
+  batt:()=>APP.battery(),test:()=>play('t','... --- ...'),async perm(){const p=await Notification.requestPermission();tt(p==='granted'?'알림을 켰습니다':'브라우저 설정에서 알림을 허용해 주세요');draw()},async inst(){await IP.prompt();IP=null;draw()},
   async bye(){const v=await inp('회원 탈퇴',{sub:'프로필, 친구, NPC 기록이 모두 지워지고 되돌릴 수 없습니다. 계속하려면 “탈퇴”라고 입력해 주세요.',ok:'탈퇴하기'});if(v!=='탈퇴')return;const w=[...F.keys()].map(k=>deleteDoc(D('fr',frId(k))));for(const r of R.values())if(r.type==='group')w.push(updateDoc(D('rooms',r.id),{members:arrayRemove(uid),...(r.owner===uid?{owner:r.members.find(x=>x!==uid)||uid}:{})}));await Promise.allSettled(w);const k=ME.nickKey;ME=null;clearTimeout(nT);nT=0;await Promise.allSettled([deleteDoc(D('users',uid)),deleteDoc(D('nicks',k)),deleteDoc(D('npc',uid)),deleteDoc(D('aiReq',uid)),deleteDoc(D('scores',uid)),deleteDoc(D('private',uid))]);await deleteUser(auth.currentUser).catch(()=>signOut(auth));tt('탈퇴했습니다')},
   ch(v){play('ch',v,1)},ptr(){const m=norm($('#tb').value);if(m)play('tr',m);else tt('먼저 글자를 입력해 주세요')},ctr(){return A.cp($('#tb').value)},lg2(){S.lg=S.lg==='ko'?'en':'ko';sv();$('#l2').textContent=(S.lg==='ko'?'한글':'영문')+'로 해석';$('#ta').value=dec(norm($('#tb').value),S.lg)},
   qlg(){S.lg=Q.set=Q.set==='ko'?'en':'ko';sv();qz()},async ans(v,b){if(Q.done)return;Q.done=1;stop();const ok=v===Q.a[0];$$('.op button').forEach(x=>{if(x.dataset.v===Q.a[0])x.classList.add('ok')});if(ok){Q.s+=10;if(S.fx)tone(110,990,.6)}else{Q.life--;b.classList.add('no');if(S.fx)tone(220,220,.6)}const q=Q;await wait(ok?600:1500);if(Q===q&&page===q.k)qz()},
