@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>MORSE TALK</title>
+<meta name="description" content="모스부호로 주고받는 실시간 메신저">
+<meta name="theme-color" content="#050b1a">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<section id="login" class="scr"><div class="lgb">
+<div class="tape" aria-hidden="true"><div id="tape"></div></div>
+<h1>MORSE TALK</h1><p class="lead">모스부호로 주고받는 실시간 메신저</p>
+<div id="lgin"><button class="gbtn" data-a="login"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.5 28.6A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.1.8-4.600l-7.9-6.200A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.800l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.900l-7.9 6.2C6.5 42.6 14.6 48 24 48z"/></svg>Google 계정으로 시작하기</button>
+<p class="mu" id="lgmsg">로그인해야 이용할 수 있습니다</p></div>
+</div></section>
+<section id="load" class="scr"><div class="spin" role="status" aria-label="불러오는 중"></div></section>
+<div id="app" hidden><aside id="side"><header class="top"><button class="logo" data-a="tab" data-v="chats">MORSE TALK</button><span class="sp"></span><button id="adm" class="chip" data-a="admin" hidden>개발자 모드<i id="admn" class="bdg" hidden></i></button><button id="mebtn" class="avb" data-a="edit" aria-label="내 프로필 수정"></button></header>
+<div id="notice" hidden></div><div id="tools"></div><div id="ls"></div>
+<nav id="nav"></nav></aside><main id="main"></main></div>
+<section id="admin" hidden></section>
+<div id="flash" aria-hidden="true"></div><div id="tt" role="status" aria-live="polite"></div>
+<noscript>MORSE TALK을 쓰려면 JavaScript를 켜 주세요.</noscript>
+<script type="module" src="app.js"></script></body></html>

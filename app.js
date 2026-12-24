@@ -128,13 +128,13 @@ const opn=()=>{if(!history.state?.o&&matchMedia('(max-width:760px)').matches)his
 addEventListener('popstate',()=>{if(document.body.classList.contains('open')){closeRoom();draw()}});
 function openRoom(id){const r=R.get(id);if(!r)return;closeRoom();cur=id;lim=40;opn();frame();loadMs();read();draw();if(r.type==='group')r.members.forEach(needP)}
 function loadMs(){msgSub?.();const id=cur;let first=1;msgSub=onSnapshot(query(C('rooms',id,'msgs'),orderBy('ts','desc'),limit(lim)),q=>{if(cur!==id)return;
-  const nw=q.docChanges().filter(c=>c.type==='added'&&c.doc.data().u!==uid).map(c=>c.doc.id);msgs=q.docs.map(x=>({...x.data({serverTimestamps:'estimate'}),id:x.id,pend:x.metadata.hasPendingWrites})).reverse();
-  paint(first&&!paint.keep||!first&&!!nw.length,first?null:nw);if(!first&&nw.length&&!q.metadata.fromCache){read();const m=msgs.find(x=>x.id===nw[nw.length-1]);if(S.auto&&m?.m)play(m.id,m.m);else ding()}first=0},e=>{if(auth.currentUser)fail(e)})}
+  const ad=q.docChanges().filter(c=>c.type==='added'),nw=ad.filter(c=>c.doc.data().u!==uid).map(c=>c.doc.id);msgs=q.docs.map(x=>({...x.data({serverTimestamps:'estimate'}),id:x.id,pend:x.metadata.hasPendingWrites})).reverse();
+  paint(first&&!paint.keep||!first&&ad.length>nw.length,first?null:nw);if(!first&&nw.length&&!q.metadata.fromCache){read();const m=msgs.find(x=>x.id===nw[nw.length-1]);if(S.auto&&m?.m)play(m.id,m.m);else ding()}first=0},e=>{if(auth.currentUser)fail(e)})}
 function closeRoom(){stop();msgSub?.();msgSub=null;cur=npc=null;page='';re=null;msgs=[];document.body.classList.remove('open');$('#main').innerHTML='<div class="empty"><div class="big" aria-hidden="true">− −</div><p>대화할 친구를 선택하세요</p></div>'}
 function frame(){
   $('#main').innerHTML=`<div class="hd" id="hd"></div><div id="ms"></div><div id="pv" class="pv"></div><div id="rp" class="rp" hidden></div><div id="em" class="em" hidden>${['😊','😂','😍','👍','🎉','😢','🔥','💙','📡','🐾','😮','🙏'].map(e=>`<button data-a="emo" data-v="${e}">${e}</button>`).join('')}</div>
   <div id="key" class="key" hidden><p class="mu">짧게 누르면 점, 길게 누르면 선입니다. 잠깐 쉬면 글자가, 더 쉬면 단어가 나뉩니다.</p><button class="kb" id="kb">여기를 눌러서 치기</button><div><button data-a="kbs">지우기</button><button data-a="kcl">비우기</button></div></div>
-  <div class="ib">${npc?'':'<button data-a="pic" aria-label="사진 보내기">🖼️</button>'}<button data-a="emt" aria-label="이모지">😊</button><button data-a="keyt" aria-label="모스 전신키">📟</button><button class="lb" data-a="lg" title="모스부호를 직접 입력할 때 해석할 언어" id="lb">${S.lg==='ko'?'한글':'영문'}</button><input id="in" maxlength="300" placeholder="메시지 또는 모스부호" autocomplete="off" enterkeyhint="send" aria-label="메시지"><button class="pri" data-a="send">보내기</button></div>`;
+  <div class="ib">${npc?'':'<button data-a="pic" aria-label="사진 보내기">🖼️</button>'}<button data-a="emt" aria-label="이모지">😊</button><button data-a="keyt" aria-label="모스 전신키">📟</button><button class="lb" data-a="lg" title="모스부호를 직접 입력할 때 해석할 언어" id="lb" hidden>${S.lg==='ko'?'한글':'영문'}</button><input id="in" maxlength="300" placeholder="메시지 또는 모스부호" autocomplete="off" enterkeyhint="send" aria-label="메시지"><button class="pri" data-a="send">보내기</button></div>`;
   const i=$('#in');i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();send()}};i.oninput=()=>{pvw();typing()};i.onpaste=e=>{const f=[...e.clipboardData.files][0];if(f&&!npc){e.preventDefault();sendPic(f).catch(fail)}};keyer($('#kb'));hd();if(matchMedia('(hover:hover)').matches)i.focus()
 }
 function hd(){
@@ -165,7 +165,8 @@ function paint(bottom,nw){
   if(bottom||near&&!paint.keep)e.scrollTop=e.scrollHeight;else e.scrollTop=paint.keep?top+e.scrollHeight-sh:top;paint.keep=0;if(PL?.run)mark()
 }
 let tyT=0;function typing(){const r=R.get(cur);if(!r||r.type==='open'||!$('#in').value||Date.now()-tyT<5e3)return;tyT=Date.now();updateDoc(D('rooms',cur),{['ty.'+uid]:tyT}).catch(()=>{})}
-function pvw(){const v=$('#in').value.trim();$('#pv').textContent=!v?'':isM(v)?'해석: '+dec(norm(v),S.lg):sym(enc(v))}
+const btm=()=>{const e=$('#ms');if(e)e.scrollTop=e.scrollHeight};
+function pvw(){const v=$('#in').value.trim();$('#lb').hidden=$('#key').hidden&&!isM(v);$('#pv').textContent=!v?'':isM(v)?'해석: '+dec(norm(v),S.lg):sym(enc(v))}
 async function post(o){
   const r=R.get(cur);if(!r)return;const b=writeBatch(db),n=(r.cnt||0)+1,id=cur;
   b.set(doc(C('rooms',id,'msgs')),{u:uid,t:'',m:'',l:'ko',n,ts:now(),...o,...(re?{re}:{})});
@@ -282,7 +283,7 @@ function qz(){
 /* ───── 프로필 수정 + AI 이미지 ───── */
 let AIUP=null;
 function editProfile(first){
-  if(first)show('load');let ph=first?'e:'+EMO[Math.random()*EMO.length|0]:ME.photo,pt=first?'emoji':ME.pt,busy=0;const g=first?(U.displayName||'').replace(/[^가-힣A-Za-z0-9_]/g,'').slice(0,12):ME.nick;
+  if(first)show('load');let am='',as_='',ph=first?'e:'+EMO[Math.random()*EMO.length|0]:ME.photo,pt=first?'emoji':ME.pt,busy=0;const g=first?(U.displayName||'').replace(/[^가-힣A-Za-z0-9_]/g,'').slice(0,12):ME.nick;
   const e=md(`<h3>${first?'프로필을 만들어 주세요':'내 프로필'}</h3><div class="c" id="pp"></div><div class="bt"><button data-up>사진 올리기</button><button data-em>이모지 고르기</button></div><div class="ems" id="pe" hidden>${EMO.map(x=>`<button data-e="${x}">${x}</button>`).join('')}</div>
   <label class="fld"><span>닉네임 (한글·영문·숫자 2~12자)</span><input id="pn" maxlength="12" value="${esc(g)}" autocomplete="off"></label><label class="fld"><span>상태 메시지</span><input id="ps" maxlength="40" value="${esc(first?'모스부호로 통신 중':ME.st)}"></label>${first?'':'<div class="box" id="pa"></div>'}
   <div class="bt">${first?'<button data-a="out">다른 계정</button>':'<button data-x>취소</button>'}<button class="pri" data-ok>${first?'시작하기':'저장'}</button></div>`,first),q=s=>e.querySelector(s);
@@ -292,12 +293,13 @@ function editProfile(first){
   /* 권한 요청 → 관리자가 승인하면 이 자리에서 바로 만들기 버튼으로 바뀝니다 */
   const ai=()=>{const b=q('#pa');if(!b||busy)return;const s=AI?.status,ok=role||s==='approved'&&AI.left!==0;
     b.innerHTML='<b>AI 프로필 이미지</b>'+(CF.ai===false?'<p class="mu">지금은 관리자가 AI 기능을 꺼 두었습니다.</p>':ok?`<p class="mu">닉네임의 뜻에 어울리는 그림을 만듭니다. ${role?'관리자는 바로 쓸 수 있습니다.':AI.left>0?`남은 횟수는 ${AI.left}회입니다.`:''} 닉네임이 그림 생성 서비스(Pollinations)로 전송됩니다.</p><select id="sty" aria-label="그림 스타일">${Object.keys(STY).map(k=>`<option>${k}</option>`).join('')}</select><button class="pri" data-gen>닉네임으로 이미지 만들기</button><p class="mu" id="ast" role="status"></p>`:s==='pending'?'<p class="mu">관리자의 승인을 기다리고 있습니다. 승인되면 알려 드립니다.</p><button data-can>요청 취소</button>':`<p class="mu">${s==='denied'?'지난 요청이 거절되었습니다. 다시 요청할 수 있습니다.':s==='revoked'?'권한이 회수되었습니다. 다시 요청할 수 있습니다.':s==='approved'?'승인받은 횟수를 모두 썼습니다. 다시 요청할 수 있습니다.':'관리자에게 권한을 받으면 닉네임에 맞는 이미지를 AI로 만들 수 있습니다.'}</p><input id="why" maxlength="100" placeholder="요청 이유 (선택)"><button class="pri" data-req>권한 요청하기</button>`);
+    const as0=b.querySelector('#ast');if(as0){as0.textContent=am;if(as_)b.querySelector('#sty').value=as_}
     const act=(s,f)=>{const x=b.querySelector(s);if(x)x.onclick=()=>f(x).catch(r=>{x.disabled=false;fail(r)})};
     act('[data-req]',async x=>{x.disabled=true;await setDoc(D('aiReq',uid),{nick:ME.nick,why:b.querySelector('#why').value.trim(),status:'pending',ts:now(),left:0,used:AI?.used||0});tt('관리자에게 권한을 요청했습니다')});
     act('[data-can]',()=>deleteDoc(D('aiReq',uid)));
-    act('[data-gen]',async x=>{const n=q('#pn').value.trim(),sy=b.querySelector('#sty').value;if(!NICK.test(n))return tt('닉네임을 먼저 확인해 주세요');busy=1;x.disabled=true;let m='';const st=t=>{m=t;b.querySelector('#ast').textContent=t};
-      try{const d=await makeAI(n,sy,st);if(!role)await updateDoc(D('aiReq',uid),{used:increment(1),left:AI.left===-1?-1:AI.left-1});ph=d;pt='ai';pv();m='완성되었습니다. 저장을 누르면 적용됩니다.'}catch(r){console.error(r);m=r.msg||'이미지를 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.'}
-      busy=0;ai();const a=b.querySelector('#ast');if(a){a.textContent=m;b.querySelector('#sty').value=sy}else tt(m)})};
+    act('[data-gen]',async x=>{const n=q('#pn').value.trim(),sy=b.querySelector('#sty').value;if(!NICK.test(n))return tt('닉네임을 먼저 확인해 주세요');busy=1;x.disabled=true;as_=sy;const st=t=>{am=t;b.querySelector('#ast').textContent=t};
+      try{const d=await makeAI(n,sy,st);if(!role)await updateDoc(D('aiReq',uid),{used:increment(1),left:AI.left===-1?-1:AI.left-1});ph=d;pt='ai';pv();am='완성되었습니다. 저장을 누르면 적용됩니다.'}catch(r){console.error(r);am=r.msg||'이미지를 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.'}
+      busy=0;ai();if(!b.querySelector('#ast'))tt(am)})};
   AIUP=ai;ai();e.onclose=()=>{AIUP=null};
   q('[data-ok]').onclick=async()=>{
     const n=q('#pn').value.trim(),st=q('#ps').value.trim(),k=n.toLowerCase(),b=q('[data-ok]');if(!NICK.test(n))return tt('닉네임은 한글·영문·숫자·밑줄 2~12자입니다');if(busy)return tt('이미지를 만드는 중입니다');b.disabled=true;
@@ -368,7 +370,7 @@ const A={
   async blk(v){if(!await ask(who(v).nick+'님을 차단할까요? 서로 메시지를 보낼 수 없게 됩니다.','차단',1))return;await setDoc(D('blocks',uid+'_'+v),{by:uid,to:v});if(F.has(v))await deleteDoc(D('fr',frId(v)));tt('차단했습니다')},
   async unb(v){await deleteDoc(D('blocks',uid+'_'+v));tt('차단을 풀었습니다')},
   async rep(v){const[to,mid]=v.split('|'),m=mid&&find(mid),rid=cur||'',why=await inp('신고하기',{sub:m?'이 메시지가 관리자에게 전달됩니다.':'이 사용자를 관리자에게 신고합니다.',ph:'신고 이유',max:200,ok:'신고'});if(why===null)return;await addDoc(C('reports'),{by:uid,to,rid,mid:mid||'',text:m?(m.t||'(사진)').slice(0,500):'',why,ts:now(),st:'open'});tt('신고를 접수했습니다')},
-  emt(){$('#em').hidden=!$('#em').hidden;$('#key').hidden=true},keyt(){$('#key').hidden=!$('#key').hidden;$('#em').hidden=true;if(!$('#key').hidden)$('#kb').focus()},emo(v){$('#in').value+=v;pvw()},
+  emt(){$('#em').hidden=!$('#em').hidden;$('#key').hidden=true;pvw();btm()},keyt(){$('#key').hidden=!$('#key').hidden;$('#em').hidden=true;pvw();btm();if(!$('#key').hidden)$('#kb').focus()},emo(v){$('#in').value+=v;pvw()},
   lg(){S.lg=S.lg==='ko'?'en':'ko';sv();$('#lb').textContent=S.lg==='ko'?'한글':'영문';pvw()},kbs(){keyer.clr?.();const i=$('#in');i.value=i.value.replace(/(\s*\/\s*|\s*[^\s]\s*)$/,'');pvw()},kcl(){keyer.clr?.();$('#in').value='';pvw()},
   pic:()=>sendPic(),play(v){const m=find(v);if(m?.m)play(v,m.m)},more(){lim+=40;paint.keep=1;loadMs()},re(v){const m=find(v);setRe({id:v,n:who(m.u).nick,t:(m.t||'사진').slice(0,60)})},unre:()=>setRe(null),
   zoom(v,b){md(`<img src="${b.src}" alt="" style="width:100%;border-radius:12px"><div class="bt"><button data-x data-a="menu" data-v="${v}">메뉴</button><button data-x>닫기</button></div>`)},
