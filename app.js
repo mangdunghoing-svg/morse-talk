@@ -24,7 +24,7 @@ const inp=(title,o={})=>new Promise(r=>{let v=null;const e=md(`<h3>${esc(title)}
 const NICK=/^[가-힣A-Za-z0-9_]{2,12}$/,EMO=['😎','🦊','🐼','🚀','👾','🌟','🎧','🐙','🦆','🐟','🐱','🐶','🐰','🐸','🦉','🌙'];
 
 /* ───── 이 기기 설정 ───── */
-const S={dark:1,nt:1,fx:1,snd:1,flash:0,vib:0,auto:0,autoMe:1,vol:.6,wpm:15,hz:650,lg:'ko',mute:{},pin:{},seen:{},hideN:''};
+const S={dark:1,nt:1,fx:1,snd:1,flash:0,vib:0,autoMe:1,autoRx:1,vol:.6,wpm:15,hz:650,lg:'ko',mute:{},pin:{},seen:{},hideN:''};
 try{Object.assign(S,JSON.parse(localStorage.mt2||'{}'))}catch{}
 const sv=()=>{try{localStorage.mt2=JSON.stringify(S)}catch{}};
 const theme=()=>{document.documentElement.dataset.theme=S.dark?'dark':'light';$('meta[name=theme-color]').content=S.dark?'#050b1a':'#eef4ff'};theme();
@@ -129,7 +129,7 @@ addEventListener('popstate',()=>{if(document.body.classList.contains('open')){cl
 function openRoom(id){const r=R.get(id);if(!r)return;closeRoom();cur=id;lim=40;opn();frame();loadMs();read();draw();if(r.type==='group')r.members.forEach(needP)}
 function loadMs(){msgSub?.();const id=cur;let first=1;msgSub=onSnapshot(query(C('rooms',id,'msgs'),orderBy('ts','desc'),limit(lim)),q=>{if(cur!==id)return;
   const ad=q.docChanges().filter(c=>c.type==='added'),nw=ad.filter(c=>c.doc.data().u!==uid).map(c=>c.doc.id);msgs=q.docs.map(x=>({...x.data({serverTimestamps:'estimate'}),id:x.id,pend:x.metadata.hasPendingWrites})).reverse();
-  paint(first&&!paint.keep||!first&&ad.length>nw.length,first?null:nw);if(!first&&nw.length&&!q.metadata.fromCache){read();const m=msgs.find(x=>x.id===nw[nw.length-1]);if(S.auto&&m?.m)playQ(m.id,m.m);else if(!PL?.run)ding()}first=0},e=>{if(auth.currentUser)fail(e)})}
+  paint(first&&!paint.keep||!first&&ad.length>nw.length,first?null:nw);if(!first&&nw.length&&!q.metadata.fromCache){read();const m=msgs.find(x=>x.id===nw[nw.length-1]);if(S.autoRx&&m?.m)playQ(m.id,m.m);else if(!PL?.run)ding()}first=0},e=>{if(auth.currentUser)fail(e)})}
 function closeRoom(){stop();msgSub?.();msgSub=null;cur=npc=null;page='';re=null;msgs=[];document.body.classList.remove('open');$('#main').innerHTML='<div class="empty"><div class="big" aria-hidden="true">− −</div><p>대화할 친구를 선택하세요</p></div>'}
 function frame(){
   $('#main').innerHTML=`<div class="hd" id="hd"></div><div id="ms"></div><div id="pv" class="pv"></div><div id="rp" class="rp" hidden></div><div id="em" class="em" hidden>${['😊','😂','😍','👍','🎉','😢','🔥','💙','📡','🐾','😮','🙏'].map(e=>`<button data-a="emo" data-v="${e}">${e}</button>`).join('')}</div>
@@ -210,7 +210,7 @@ async function sendN(t,m,l){
   const id=npc,me=uid,n=N.find(x=>x.id===id),o=tier(NS.af[id]);putN(id,{me:1,t,m,l});if(S.autoMe&&m)play(NS.ch[id].at(-1).id,m,1);NS.af[id]=Math.min(100,(NS.af[id]||0)+2);const nw=tier(NS.af[id]);
   await wait(400);if(npc===id&&$('#stt'))$('#stt').textContent='입력 중';await wait(700+Math.min(t.length,40)*35);
   const out=[reply(n,t,NS.mem[id]??={},NS,ME?.nick||'')];if(nw>o&&!NS.ev[id+nw]){NS.ev[id+nw]=1;out.push(lvUp(n,nw,NS.nm||ME?.nick||''))}
-  for(const x of out){if(uid!==me||!ME)return;putN(id,{t:x,m:enc(x),l:lang(x)});if(npc===id){if(S.auto)playQ(NS.ch[id].at(-1).id,enc(x));else if(!PL?.run)ding()}hd();await wait(900)}
+  for(const x of out){if(uid!==me||!ME)return;putN(id,{t:x,m:enc(x),l:lang(x)});if(npc===id){if(S.autoRx)playQ(NS.ch[id].at(-1).id,enc(x));else if(!PL?.run)ding()}hd();await wait(900)}
 }
 
 /* ───── 소리·진동·화면 신호 ───── */
@@ -263,7 +263,7 @@ const VW={
   npc:()=>N.map(n=>{const a=NS.af[n.id]||0;return`<div class="it ${npc===n.id?'on':''}" data-a="npc" data-v="${n.id}" role="button" tabindex="0">${av('e:'+n.av)}<div class="g"><b>${n.nm}</b><div class="mu">${n.bio}</div><div class="bar"><i style="width:${a}%"></i></div><div class="mu">${LV[tier(a)]} · ${a}/100</div></div>${NS.un[n.id]?`<i class="bdg">${NS.un[n.id]}</i>`:''}</div>`}).join(''),
   learn:()=>[['tko','🇰🇷','한글 모스부호표','누르면 소리가 나옵니다'],['ten','🔤','영문·숫자 모스부호표','A부터 Z, 숫자와 문장부호'],['qzl','👂','듣기 퀴즈','소리를 듣고 글자 맞히기'],['qzr','👀','보기 퀴즈','부호를 보고 글자 맞히기'],['tr','🔁','번역기','글자와 모스부호를 서로 바꾸기'],['rank','🏆','퀴즈 랭킹','모두의 최고 점수']].map(([k,i,n,s])=>li('page',k,'e:'+i,n,s,'',0,page===k)).join(''),
   set(){const g=(k,l)=>`<label class="row"><span>${l}</span><input type="checkbox" class="sw" data-s="${k}" ${S[k]?'checked':''}></label>`,r=(k,l,a,b,c)=>`<label class="row"><span>${l} <span class="mu" id="v_${k}">${VU[k]()}</span></span><input type="range" min="${a}" max="${b}" step="${c}" value="${S[k]}" data-s="${k}"></label>`;
-    return li('edit','',ME.photo,esc(ME.nick),esc(ME.st||'상태 메시지 없음'),'<button data-a="edit">수정</button>')+(role?li('admin','','e:🛠️','개발자 모드',role==='main'?'기본 관리자':'부관리자'):'')+'<div class="sec">화면과 알림</div>'+g('dark','다크 모드')+g('nt','새 메시지 알림')+g('fx','알림 효과음')+(window.Notification&&Notification.permission==='default'?'<div class="row"><span>다른 화면을 볼 때도 알림</span><button data-a="perm">허용하기</button></div>':'')+'<div class="sec">모스부호 재생</div>'+g('snd','소리')+g('flash','화면 깜빡임 <span class="mu">(빛에 민감하면 끄세요)</span>')+(navigator.vibrate?g('vib','진동'):'')+g('autoMe','보낸 메시지 자동 재생')+g('auto','받은 메시지 자동 재생')+r('vol','소리 크기',0,1,.05)+r('wpm','속도',5,30,1)+r('hz','음 높이',400,1000,10)+'<div class="row"><span>지금 설정으로 듣기</span><button data-a="test">SOS 재생</button></div>'+(IP?'<div class="sec">앱</div><div class="row"><span>홈 화면에 앱으로 설치</span><button data-a="inst">설치</button></div>':'')+`<div class="sec">계정</div><div class="row"><span>구글 계정</span><span class="mu e">${esc(email)}</span></div><div class="bt" style="padding:8px 10px"><button data-a="out">로그아웃</button><button class="dan" data-a="bye">회원 탈퇴</button></div>`}
+    return li('edit','',ME.photo,esc(ME.nick),esc(ME.st||'상태 메시지 없음'),'<button data-a="edit">수정</button>')+(role?li('admin','','e:🛠️','개발자 모드',role==='main'?'기본 관리자':'부관리자'):'')+'<div class="sec">화면과 알림</div>'+g('dark','다크 모드')+g('nt','새 메시지 알림')+g('fx','알림 효과음')+(window.Notification&&Notification.permission==='default'?'<div class="row"><span>다른 화면을 볼 때도 알림</span><button data-a="perm">허용하기</button></div>':'')+'<div class="sec">모스부호 재생</div>'+g('snd','소리')+g('flash','화면 깜빡임 <span class="mu">(빛에 민감하면 끄세요)</span>')+(navigator.vibrate?g('vib','진동'):'')+g('autoMe','보낸 메시지 자동 재생')+g('autoRx','받은 메시지 자동 재생')+r('vol','소리 크기',0,1,.05)+r('wpm','속도',5,30,1)+r('hz','음 높이',400,1000,10)+'<div class="row"><span>지금 설정으로 듣기</span><button data-a="test">SOS 재생</button></div>'+(IP?'<div class="sec">앱</div><div class="row"><span>홈 화면에 앱으로 설치</span><button data-a="inst">설치</button></div>':'')+`<div class="sec">계정</div><div class="row"><span>구글 계정</span><span class="mu e">${esc(email)}</span></div><div class="bt" style="padding:8px 10px"><button data-a="out">로그아웃</button><button class="dan" data-a="bye">회원 탈퇴</button></div>`}
 };
 const VU={vol:()=>Math.round(S.vol*100)+'%',wpm:()=>S.wpm+' WPM',hz:()=>S.hz+' Hz'};
 $('#ls').addEventListener('input',e=>{const k=e.target.dataset.s;if(!k)return;S[k]=e.target.type==='checkbox'?+e.target.checked:+e.target.value;sv();theme();if(VU[k])$('#v_'+k).textContent=VU[k]()});
